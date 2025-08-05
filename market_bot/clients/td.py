@@ -2,9 +2,9 @@ import config
 import asyncio
 import aiohttp
 from typing import List
-from state import TradingState
-from ordermanager import OrderManager
-from strategy import Strategy
+from market_bot.state import TradingState
+from market_bot.ordermanager import OrderManager
+from market_bot.strategy import Strategy
 import logging
 
 class TDClient(): 

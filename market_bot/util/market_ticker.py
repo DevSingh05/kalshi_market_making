@@ -8,8 +8,17 @@ def is_market_open() -> bool:
     nyse = mcal.get_calendar('NYSE')
     now = datetime.datetime.now()
     market_schedule = nyse.schedule(start_date=now, end_date=now)
-    market_schedule["market_open"] = pd.to_datetime(market_schedule["market_open"]).dt.tz_localize('US/Eastern')
-    market_schedule["market_close"] = pd.to_datetime(market_schedule["market_close"]).dt.tz_localize('US/Eastern')
+    market_schedule["market_open"] = pd.to_datetime(market_schedule["market_open"])
+    if market_schedule["market_open"].dt.tz is None:
+        market_schedule["market_open"] = market_schedule["market_open"].dt.tz_localize('US/Eastern')
+    else:
+        market_schedule["market_open"] = market_schedule["market_open"].dt.tz_convert('US/Eastern')
+        market_schedule["market_close"] = pd.to_datetime(market_schedule["market_close"])
+        if market_schedule["market_close"].dt.tz is None:
+            market_schedule["market_close"] = market_schedule["market_close"].dt.tz_localize('US/Eastern')
+        else:
+            market_schedule["market_close"] = market_schedule["market_close"].dt.tz_convert('US/Eastern')
+
     market_open_range = mcal.date_range(market_schedule, frequency='1min')
 
     # check if this is not a trading day

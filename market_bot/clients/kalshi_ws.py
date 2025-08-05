@@ -2,8 +2,8 @@ import asyncio
 import websockets
 import json
 import requests
-from clients.td import TDClient
-from state import TradingState
+from market_bot.clients.td import TDClient
+from market_bot.state import TradingState
 import logging
 
 class KalshiClient():

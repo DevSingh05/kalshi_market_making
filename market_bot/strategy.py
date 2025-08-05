@@ -1,10 +1,10 @@
 import asyncio
-from ordermanager import OrderManager
-from state import TradingState
+from market_bot.ordermanager import OrderManager
+from market_bot.state import TradingState
 import logging
 import time
 from scipy.stats import cauchy
-from util.market_ticker import get_next_trading_day
+from market_bot.util.market_ticker import get_next_trading_day
 
 class Strategy(): 
 

@@ -4,6 +4,7 @@ import pandas as pd
 import asyncio 
 import aiohttp  
 import logging
+import time
 import sys
 
 class KalshiHTTPClient:
@@ -14,80 +15,89 @@ class KalshiHTTPClient:
     def __init__(self, email, password):
         self.email = email
         self.password = password
-        self.api_base = "https://trading-api.kalshi.com/trade-api/v2"
+        self.api_base = "https://api.elections.kalshi.com/trade-api/v2"
         self.headers = {"Content-Type": "application/json"}
         self.token = None
         self.user_id = None
 
         self.RETRY_LOGIN_DELAY = 1 # try again after 1 second
 
+        self.failure = 0
         self.login()
-        self.failure = 0 
-
+        
+        
     def login(self):
-        logging.info("Logging into Kalshi HTTP client")
+        logging.info("Logging into Kalshi HTTP client using API key")
         if self.token is not None and self.user_id is not None:
             return
         
-        login_json = json.dumps({"email": self.email, "password": self.password})
-        res = requests.post(
-            self.api_base + "/login", 
-            data = login_json,
-            headers=self.headers
-        ).json()
+        login_json = json.dumps({
+        "key": self.email,
+        "secret": self.password
+    })
+        response = requests.post(
+        self.api_base + "/login",
+        data=login_json,
+        headers=self.headers
+    )
+        try:
+            res = response.json()
+        except Exception:
+            logging.error(f"Kalshi HTTP client login failed. Status Code: {response.status_code}, Response: {response.text}")
+            if self.failure > 5:
+                logging.critical("FATAL ERROR: Kalshi HTTP client login failed too many times. Exiting...")
+                sys.exit(1)
+            self.failure += 1
+            time.sleep(self.RETRY_LOGIN_DELAY)
+            self.login()
+            return
         if "token" in res:
             self.token = res["token"]
             self.user_id = res["member_id"]
             self.headers["Authorization"] = self.user_id + " " + self.token
             logging.info("Successfully logged in to Kalshi HTTP client")
         else:
-            logging.error("Kalshi HTTP client login failed")
+            logging.error("Kalshi HTTP client login failed: No token in response")
             if self.failure > 5:
                 logging.critical("FATAL ERROR: Kalshi HTTP client login failed too many times. Exiting...")
                 sys.exit(1)
             self.failure += 1
-
-            # yield execution and try to login again after a delay
-            asyncio.sleep(self.RETRY_LOGIN_DELAY)
+            time.sleep(self.RETRY_LOGIN_DELAY)
             self.login()
+
     
     async def get(self, endpoint):
-
         async with aiohttp.ClientSession() as session:
             async with session.get(self.api_base + endpoint, headers=self.headers) as response:
                 return await response.json(), response.status
 
     async def post(self, endpoint, data):
-
         async with aiohttp.ClientSession() as session:
             async with session.post(self.api_base + endpoint, data=json.dumps(data), headers=self.headers) as response:
                 return await response.json(), response.status
     
     async def put(self, endpoint, data):
-
         async with aiohttp.ClientSession() as session:
             async with session.put(self.api_base + endpoint, data=json.dumps(data), headers=self.headers) as response:
                 return await response.json(), response.status
     
     async def delete(self, endpoint):
-
         async with aiohttp.ClientSession() as session:
             async with session.delete(self.api_base + endpoint, headers=self.headers) as response:
                 return await response.json(), response.status
- 
+            
     async def get_events(self, ticker=None):
         params = {"ticker": ticker}
         res, code = await self.get("/events" + "?" + "&".join([f"{k}={v}" for k, v in params.items() if v is not None]))
         return res, code
     
-    async def get_markets(self,
-                       tickers=None, 
-                       event_ticker=None, 
-                       series_ticker=None, 
-                       limit=100, 
-                       offset=0, 
-                       status=None
-                    ):
+    async def get_markets(self, 
+                          tickers=None, 
+                          event_ticker=None, 
+                          series_ticker=None, 
+                          limit=100, 
+                          offset=0, 
+                          status=None):
         params = {
             "tickers": tickers,
             "event_ticker": event_ticker,
@@ -140,16 +150,15 @@ class KalshiHTTPClient:
         return res, code
 
     async def post_limit_order(self,
-                    action: str,
-                    ticker: str,
-                    side: str, 
-                    count: int,
-                    order_id, 
-                    yes_price=None,
-                    no_price=None,
-                    expiration_ts: int = None,
-                    buy_max_cost=None,
-                    ):
+                               action: str,
+                               ticker: str,
+                               side: str, 
+                               count: int,
+                               order_id, 
+                               yes_price=None,
+                               no_price=None,
+                               expiration_ts: int = None,
+                               buy_max_cost=None):
         data = {
             "action": action,
             "ticker": ticker,
@@ -164,19 +173,16 @@ class KalshiHTTPClient:
         }
         try:
             res, code = await self.post("/portfolio/orders", data)
-            # print("Order placed successfully!")
             return res, code
         except Exception as e:
-            # print("Error placing order:", e)
             return None
 
     async def post_market_order(self,
-                          action,
-                          ticker,
-                          side,
-                          count,
-                          order_id,
-                          ):
+                                action,
+                                ticker,
+                                side,
+                                count,
+                                order_id):
         data = {
             "action": action,
             "ticker": ticker,
@@ -190,16 +196,15 @@ class KalshiHTTPClient:
             return res, code
         except Exception as e:
             print("Error placing order:", e)
-            return False # failed order, don't handle error here
+            return False
     
     async def cancel_limit_order(self, order_id):
-        
         try:
             resolve, code = await self.delete(f"/portfolio/orders/{order_id}")
             return resolve, code
         except Exception as e:
             print("Error canceling order:", e)
-            return False # failed cancel, don't handle error here
+            return False
 
     async def get_positions(self, market: str): 
         res, code = await self.get("/portfolio/positions/?ticker=" + market)

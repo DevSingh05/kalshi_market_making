@@ -1,5 +1,5 @@
 import asyncio 
-from clients.kalshi_http import KalshiHTTPClient
+from market_bot.clients.kalshi_http import KalshiHTTPClient
 import uuid 
 import sys
 import logging

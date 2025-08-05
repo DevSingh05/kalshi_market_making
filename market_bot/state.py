@@ -1,6 +1,6 @@
 import asyncio
-from ordermanager import OrderManager
-from clients.kalshi_http import KalshiHTTPClient
+from market_bot.ordermanager import OrderManager
+from market_bot.clients.kalshi_http import KalshiHTTPClient
 import logging
 
 class TradingState(): 
